@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="es-CO">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6f0">
+  <title>Afinador de instrumentos</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/styles.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#contenido">Saltar al contenido</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#vivo" aria-label="Afinador, inicio">
+        <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        Afinador
+      </a>
+      <nav class="nav" aria-label="Secciones">
+        <a href="#vivo" data-page="vivo" aria-current="page">En vivo</a>
+        <a href="#wav" data-page="wav">Analizar WAV</a>
+        <a href="#tomas" data-page="tomas">Tomas</a>
+        <a href="#resultados" data-page="resultados">Resultados</a>
+      </nav>
+      <span class="header-reference">La4 <strong>440 Hz</strong></span>
+    </div>
+  </header>
+
+  <main id="contenido" class="main" tabindex="-1">
+    <p id="app-alert" class="notice" role="alert" hidden></p>
+
+    <section id="view-vivo" aria-labelledby="live-title">
+      <div class="page-heading">
+        <h1 id="live-title">Afinador en vivo</h1>
+        <p>Toca una nota aislada y comprueba qué tan cerca está de su frecuencia de referencia.</p>
+      </div>
+      <div class="live-grid">
+        <article class="instrument" aria-labelledby="tuner-label">
+          <header class="instrument-header">
+            <h2 id="tuner-label">Nota detectada</h2>
+            <span class="mic-badge" id="live-badge">Micrófono apagado</span>
+          </header>
+          <div class="readout">
+            <div class="pitch-display" aria-label="Nota y octava">
+              <span id="live-note">—</span><span id="live-octave" class="octave"></span>
+            </div>
+            <div class="frequency-line">
+              <span id="live-hz">— Hz</span><span class="readout-divider" aria-hidden="true"></span><span id="live-cents">— cents</span>
+            </div>
+          </div>
+          <div class="tuning-scale" aria-hidden="true">
+            <div class="scale-labels"><span>Grave</span><span>Afinada</span><span>Aguda</span></div>
+            <div class="scale-track"><span class="scale-needle" id="tuning-needle" hidden></span></div>
+            <div class="scale-numbers"><span>−50</span><span>−25</span><span>0</span><span>+25</span><span>+50</span></div>
+          </div>
+          <div class="instrument-footer"><span id="live-reading">En espera</span><span id="live-window">8192 muestras · Hann</span></div>
+        </article>
+        <div class="side-stack">
+          <article class="card mic-card" aria-labelledby="microfono-heading">
+            <h2 id="microfono-heading">Micrófono</h2>
+            <p>Autoriza el acceso en el navegador para iniciar la lectura.</p>
+            <div class="actions">
+              <button id="start-mic" class="button primary" type="button">Activar micrófono</button>
+              <button id="stop-mic" class="button secondary" type="button" disabled>Detener</button>
+            </div>
+            <div class="level-row"><label for="mic-level">Nivel de entrada</label><meter id="mic-level" min="0" max="1" value="0">0</meter></div>
+            <p id="mic-message" class="message" role="status" hidden></p>
+          </article>
+          <article class="card record-card" aria-labelledby="grabacion-heading">
+            <h2 id="grabacion-heading">Grabar una toma</h2>
+            <p>Toca la nota apenas empiece la grabación y déjala sonar durante tres segundos.</p>
+            <button id="record-mic" class="button secondary" type="button" disabled>Grabar 3 segundos</button>
+            <progress id="record-progress" max="1" value="0" aria-label="Progreso de la grabación" hidden></progress>
+            <p id="record-message" class="message" role="status">Activa el micrófono para grabar.</p>
+          </article>
+        </div>
+      </div>
+      <div class="quick-link">
+        <p><strong>¿Quieres probarlo con un tono conocido?</strong> Carga un WAV sintético y revisa los espectros de las dos ventanas.</p>
+        <a class="text-link" href="#wav">Abrir análisis WAV <span aria-hidden="true">→</span></a>
+      </div>
+    </section>
+
+    <section id="view-wav" aria-labelledby="wav-title" hidden>
+      <div class="page-heading">
+        <h1 id="wav-title">Analizar un WAV</h1>
+        <p>Selecciona un tramo estable de la nota y compara dos tamaños de FFT sobre el mismo centro.</p>
+      </div>
+      <article class="card input-card">
+        <div class="input-source">
+          <label class="field-label" for="wav-file">Archivo de audio</label>
+          <div><button id="pick-wav" class="button secondary" type="button" aria-describedby="wav-file-note">Seleccionar WAV</button></div>
+          <input type="file" id="wav-file" accept=".wav,audio/wav,audio/x-wav,audio/vnd.wave" hidden>
+          <small id="wav-file-note">WAV de hasta 24 MiB</small>
+        </div>
+        <div class="input-source">
+          <label class="field-label" for="wav-control">Control sintético</label>
+          <div class="control-pick"><select id="wav-control" disabled></select><button id="load-control" class="button secondary" type="button" disabled>Cargar control</button></div>
+          <small>Audios para comprobar el método.</small>
+        </div>
+      </article>
+      <p id="wav-message" class="message" role="status" hidden></p>
+      <div id="wav-inspector" class="stack" hidden>
+        <article class="card">
+          <header class="card-heading wrap">
+            <div><h2 id="wav-name">Grabación</h2><p id="wav-metadata" class="muted"></p></div>
+            <audio id="wav-player" controls preload="metadata" aria-label="Escuchar el WAV"></audio>
+          </header>
+          <p id="control-hint" class="tip" hidden></p>
+          <div class="wave-section">
+            <label class="field-label" for="wav-center">Centro del tramo</label>
+            <canvas id="wav-waveform" class="waveform" role="img" aria-label="Forma de onda con los dos tramos centrados"></canvas>
+            <input type="range" id="wav-center" aria-describedby="wav-center-position">
+            <div class="range-label"><span>Inicio</span><output id="wav-center-position" for="wav-center"></output><span>Final</span></div>
+          </div>
+          <div class="window-grid" id="wav-windows"></div>
+        </article>
+        <article id="save-take-card" class="card">
+          <h2>Guardar en el experimento</h2>
+          <p id="save-take-note">Al guardar, se prepara un WAV mono de 16 bits a 44,1 kHz y de tres segundos.</p>
+          <div class="actions wrap">
+            <label class="visually-hidden" for="wav-slot">Toma del experimento</label>
+            <select id="wav-slot" disabled></select>
+            <button id="save-take" class="button primary" type="button" disabled>Guardar toma</button>
+          </div>
+          <p id="save-take-message" class="message" role="status" hidden></p>
+        </article>
+        <article class="card">
+          <header class="card-heading wrap">
+            <div><h2>Espectros</h2><p>Amplitud en dBFS. La franja sombreada marca la búsqueda entre 100 y 1200 Hz.</p></div>
+            <button id="save-spectrum" class="button secondary" type="button">Descargar PNG</button>
+          </header>
+          <canvas id="spectrum" class="spectrum" role="img" aria-label="Comparación de los espectros FFT de 8192 y 32 768 muestras"></canvas>
+        </article>
+      </div>
+    </section>
+
+    <section id="view-tomas" aria-labelledby="takes-title" hidden>
+      <div class="page-heading">
+        <h1 id="takes-title">Registro de tomas</h1>
+        <p>Registra tres repeticiones de La3, Do4, Mi4, La4 y Do5 para guitarra y piano.</p>
+      </div>
+      <p id="takes-message" class="message" role="status" hidden></p>
+      <div id="takes-list" class="stack">
+        <div id="takes-progress" class="progress-grid" aria-label="Avance de las mediciones"></div>
+        <article class="card table-card">
+          <header class="card-heading wrap list-heading">
+            <h2>Tomas previstas</h2>
+            <div class="actions wrap filters">
+              <label>Fuente <select id="filter-source"><option value="">Todas</option><option value="guitarra">Guitarra</option><option value="piano">Piano</option></select></label>
+              <label>Nota <select id="filter-note"><option value="">Todas</option></select></label>
+            </div>
+          </header>
+          <div class="table-scroll" tabindex="0" aria-label="Tabla de tomas">
+            <table>
+              <thead><tr><th scope="col">Fuente</th><th scope="col">Nota</th><th scope="col">Repetición</th><th scope="col">WAV</th><th scope="col">Audacity</th><th scope="col">Celular</th><th scope="col"><span class="visually-hidden">Abrir toma</span></th></tr></thead>
+              <tbody id="take-rows"></tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+
+      <div id="take-detail" class="stack" hidden>
+        <div class="detail-heading">
+          <button id="back-takes" class="button secondary small" type="button">← Todas las tomas</button>
+          <h2 id="take-heading" tabindex="-1"></h2>
+          <p id="take-nominal" class="muted"></p>
+        </div>
+        <article class="card" id="take-empty" hidden>
+          <h3>Agrega la grabación</h3>
+          <p>Graba tres segundos con el micrófono o selecciona un WAV que ya tenga la nota.</p>
+          <div class="actions wrap">
+            <button id="take-import" class="button primary" type="button">Cargar WAV</button>
+            <button id="take-live" class="button secondary" type="button">Ir al micrófono</button>
+          </div>
+        </article>
+        <div id="take-known" class="stack" hidden>
+          <article class="card">
+            <header class="card-heading wrap">
+              <div><h3>Tramo analizado</h3><p id="take-metadata"></p></div>
+              <div class="actions wrap"><a id="take-download" class="button secondary" download>Descargar WAV</a><button id="take-replace" class="button secondary" type="button">Reemplazar audio</button></div>
+            </header>
+            <audio id="take-player" controls preload="metadata" aria-label="Escuchar la toma"></audio>
+            <div class="wave-section">
+              <label for="take-center" class="field-label">Centro del tramo</label>
+              <canvas id="take-waveform" class="waveform" role="img" aria-label="Forma de onda del WAV guardado"></canvas>
+              <input type="range" id="take-center" aria-describedby="take-center-position">
+              <div class="range-label"><span>Inicio</span><output id="take-center-position" for="take-center"></output><span>Final</span></div>
+            </div>
+            <button id="save-center" class="button secondary" type="button" disabled>Aplicar centro</button>
+            <p id="center-message" class="message" role="status" hidden></p>
+            <div class="window-grid" id="take-windows"></div>
+          </article>
+          <form id="reference-form" class="stack" autocomplete="off" novalidate>
+            <div class="reference-grid">
+              <article class="card">
+                <h3>Audacity</h3>
+                <p>Descarga cada recorte. En <em>Analizar → Dibujar espectro</em> elige espectro FFT, ventana Hann y el mismo tamaño del recorte.</p>
+                <label class="field-label" for="audacity-short">Pico con 8192 muestras (Hz)</label>
+                <input class="number-field" id="audacity-short" type="text" inputmode="decimal" placeholder="Ej. 220,1">
+                <label class="field-label" for="audacity-long">Pico con 32 768 muestras (Hz)</label>
+                <input class="number-field" id="audacity-long" type="text" inputmode="decimal" placeholder="Ej. 220,1">
+              </article>
+              <article class="card">
+                <h3>Afinador del celular</h3>
+                <p>Con La4 en 440 Hz, anota tres lecturas estables de esta toma.</p>
+                <div id="phone-readings"></div>
+                <p id="phone-median" class="tip"></p>
+              </article>
+            </div>
+            <div class="actions wrap"><button id="save-references" class="button primary" type="submit">Guardar lecturas</button><p id="reference-message" class="message" role="status" hidden></p></div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-resultados" aria-labelledby="results-title" hidden>
+      <div class="page-heading result-heading wrap">
+        <div><h1 id="results-title">Resultados del experimento</h1><p id="result-progress">Cargando mediciones…</p></div>
+        <div class="actions wrap">
+          <a class="button secondary" href="/api/exportar/mediciones.csv" download>Descargar CSV</a>
+          <button class="button primary" id="download-zip" type="button">Exportar ZIP</button>
+        </div>
+      </div>
+      <p id="results-message" class="message" role="status" hidden></p>
+      <div class="stack">
+        <article class="card">
+          <header class="card-heading wrap">
+            <div><h2>Error frente al afinador del celular</h2><p>El resumen usa la mediana de tres lecturas por toma. MAE significa error absoluto medio en cents.</p></div>
+            <a class="button secondary small" href="/api/exportar/errores.png" download>PNG de error</a>
+          </header>
+          <div id="error-chart" class="chart-box"></div>
+          <div class="table-scroll" tabindex="0" aria-label="Resumen experimental">
+            <table><thead><tr><th scope="col">Fuente</th><th scope="col">Método</th><th scope="col">Muestras</th><th scope="col">Válidas</th><th scope="col">MAE</th><th scope="col">Mediana abs.</th><th scope="col">Nota</th><th scope="col">Nota y octava</th><th scope="col">Confusiones de octava</th></tr></thead><tbody id="summary-rows"></tbody></table>
+          </div>
+        </article>
+        <article class="card">
+          <h2>Comparación por pares</h2>
+          <p>Se usan las mismas tomas para ambas ventanas. Un cambio negativo indica menor error con la ventana larga.</p>
+          <div class="table-scroll" tabindex="0" aria-label="Comparaciones pareadas">
+            <table><thead><tr><th scope="col">Fuente</th><th scope="col">Método</th><th scope="col">Pares</th><th scope="col">MAE 8192</th><th scope="col">MAE 32 768</th><th scope="col">Cambio (cents)</th></tr></thead><tbody id="paired-rows"></tbody></table>
+          </div>
+        </article>
+        <article class="card">
+          <header class="card-heading wrap">
+            <div><h2>Timbre de La3</h2><p>Compara los cuatro primeros armónicos. La fundamental de cada toma equivale al 100 %.</p></div>
+            <a class="button secondary small" id="download-harmonics" href="/api/exportar/armonicos.png" download>PNG de armónicos</a>
+          </header>
+          <div class="actions wrap filters">
+            <label>Guitarra <select id="guitarra-repetition" aria-label="Toma de La3 en guitarra"><option value="1">Toma 1</option><option value="2">Toma 2</option><option value="3">Toma 3</option></select></label>
+            <label>Piano <select id="piano-repetition" aria-label="Toma de La3 en piano"><option value="1">Toma 1</option><option value="2">Toma 2</option><option value="3">Toma 3</option></select></label>
+          </div>
+          <div id="harmonic-sources" class="harmonic-sources"></div>
+          <div id="harmonic-chart" class="chart-box"></div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer"><span>Teoría de la Información y Sistemas de Comunicación</span><span>Procesamiento local · FFT en Python</span></footer>
+
+  <template id="phone-template">
+    <fieldset class="phone-row">
+      <legend></legend>
+      <div class="phone-controls">
+        <label class="phone-format">Formato<select class="phone-mode"><option value="hz">Frecuencia</option><option value="note">Nota y cents</option></select></label>
+        <label class="phone-hz">Hz<input type="text" inputmode="decimal" placeholder="Ej. 220,0"></label>
+        <div class="phone-note" hidden>
+          <label>Nota<select class="phone-name"></select></label>
+          <label>Octava<input type="number" class="phone-octave" min="-1" max="9" step="1"></label>
+          <label>Cents<input type="text" class="phone-cents" inputmode="decimal" placeholder="0"></label>
+        </div>
+      </div>
+    </fieldset>
+  </template>
+</body>
+</html>
