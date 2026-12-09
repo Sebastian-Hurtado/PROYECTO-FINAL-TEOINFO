@@ -98,9 +98,9 @@ async def check_app(captures: Path | None) -> None:
                 await page.screenshot(path=captures / "toma.png", full_page=True)
 
             await page.get_by_role("link", name="Resultados", exact=True).click()
-            await expect(page.locator("#result-progress")).to_have_text("4 de 120 comparaciones completas.")
+            await expect(page.locator("#result-progress")).to_have_text("4 de 40 comparaciones completas.")
             csv_data = await download(page, page.get_by_role("link", name="Descargar CSV"))
-            assert len(list(csv.DictReader(io.StringIO(csv_data.decode("utf-8-sig"))))) == 120
+            assert len(list(csv.DictReader(io.StringIO(csv_data.decode("utf-8-sig"))))) == 40
             zip_data = await download(page, page.get_by_role("button", name="Exportar ZIP"))
             with ZipFile(io.BytesIO(zip_data)) as archive:
                 rate, samples = wavfile.read(io.BytesIO(archive.read("wav/piano-la4-1.wav")))
@@ -119,7 +119,7 @@ async def check_app(captures: Path | None) -> None:
             await expect(page.locator("#audacity-short")).to_have_value("")
             await expect(page.locator("#phone-median")).to_have_text("Mediana · 440,00 Hz")
             await page.get_by_role("button", name="Todas las tomas", exact=False).click()
-            await expect(page.locator("#take-rows tr")).to_have_count(30)
+            await expect(page.locator("#take-rows tr")).to_have_count(10)
             if captures:
                 await page.screenshot(path=captures / "tomas.png", full_page=False)
 

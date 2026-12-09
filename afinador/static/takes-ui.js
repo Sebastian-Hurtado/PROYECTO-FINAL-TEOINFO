@@ -94,10 +94,10 @@ export function setupTakes({ onImport, onRecord }) {
       ]);
     }));
     const values = [
-      ["Grabaciones", dataset.tomas.filter((take) => take.version).length, 30],
-      ["Lecturas de Audacity", dataset.tomas.reduce((sum, take) => sum + Object.values(take.audacity || {}).filter((hz) => hz != null).length, 0), 60],
-      ["Referencias del celular", dataset.tomas.filter((take) => take.phone_count === 3).length, 30],
-      ["Comparaciones válidas", dataset.comparaciones, 120],
+      ["Grabaciones", dataset.tomas.filter((take) => take.version).length, dataset.tomas.length],
+      ["Lecturas de Audacity", dataset.tomas.reduce((sum, take) => sum + Object.values(take.audacity || {}).filter((hz) => hz != null).length, 0), dataset.lecturas_audacity_previstas],
+      ["Referencias del celular", dataset.tomas.filter((take) => take.phone_count === 3).length, dataset.tomas.length],
+      ["Comparaciones válidas", dataset.comparaciones, dataset.comparaciones_previstas],
     ];
     $("takes-progress").replaceChildren(...values.map(([label, value, total]) => progressCard(label, value, total)));
   }

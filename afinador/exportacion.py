@@ -8,7 +8,7 @@ from matplotlib.figure import Figure
 import numpy as np
 
 from .dsp import WINDOWS, read_wav, segment, write_wav
-from .experimento import METHODS, SOURCES, measurement_rows, paired_summary, summarize, timbre
+from .experimento import EXPERIMENT_SLOTS, METHODS, SOURCES, measurement_rows, paired_summary, summarize, timbre
 
 
 PLOT_LOCK = Lock()
@@ -99,16 +99,20 @@ def experiment_zip(takes: dict, choices: dict) -> bytes:
         archive.writestr("armonicos.csv", csv_bytes(harmonic_rows, HARMONIC_FIELDS))
         archive.writestr("graficas/errores.png", plot_png(draw_errors, summary))
         archive.writestr("graficas/armonicos.png", plot_png(draw_harmonics, series))
-        for take in takes.values():
-            name = take.slot.key
+        for name in EXPERIMENT_SLOTS:
+            take = takes.get(name)
+            if take is None:
+                continue
             archive.writestr(f"wav/{name}.wav", take.wav)
             audio = read_wav(take.wav)
             for size in WINDOWS:
                 archive.writestr(f"recortes/{name}-{size}.wav", write_wav(segment(audio, take.center, size)))
         archive.writestr("LEEME.txt", (
             "Afinador de instrumentos\n\n"
-            "mediciones.csv tiene 120 filas previstas. Las celdas vacías indican datos pendientes.\n"
-            "La referencia es la mediana de tres lecturas del celular, con La4 = 440 Hz.\n"
+            f"El experimento comprende {len(EXPERIMENT_SLOTS)} tomas, una por nota e instrumento.\n"
+            f"mediciones.csv tiene {len(rows)} filas previstas. Las celdas vacías indican datos pendientes.\n"
+            "Cada referencia es la mediana de tres lecturas del mismo WAV en el celular, con La4 = 440 Hz.\n"
+            "Los resultados describen las grabaciones incluidas en el experimento.\n"
             "resumen.csv agrupa por fuente, método y N. El resumen pareado usa las mismas tomas para ambos N.\n"
             "Los índices de muestras parten de cero y el índice final es exclusivo.\n"
             "Los WAV guardados son mono PCM16, 44100 Hz, tres segundos. Los recortes tienen N muestras.\n"

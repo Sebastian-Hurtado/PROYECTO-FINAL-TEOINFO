@@ -31,14 +31,14 @@ Si el puerto 8765 está ocupado, agrega `--puerto 8766`. Puedes detener el servi
 
 ## Grabaciones de guitarra y piano virtuales
 
-En `grabaciones_virtuales/` están los **30 WAV** preparados para la evaluación. Cada instrumento tiene tres repeticiones de La3, Do4, Mi4, La4 y Do5. Los archivos duran tres segundos y están en PCM16 mono a 44,1 kHz. El [registro de tomas](grabaciones_virtuales/registro.csv) incluye el nombre del WAV, la nota prevista, la velocidad MIDI, el banco de sonidos y el centro sugerido del tramo.
+El experimento final usa **10 WAV**, correspondientes a la toma 1 de La3, Do4, Mi4, La4 y Do5 para cada instrumento. Los archivos duran tres segundos y están en PCM16 mono a 44,1 kHz. El banco en `grabaciones_virtuales/` contiene las 30 grabaciones generadas inicialmente. El [registro de tomas](grabaciones_virtuales/registro.csv) incluye el nombre del WAV, la nota prevista, la velocidad MIDI, el banco de sonidos y el centro sugerido del tramo.
 
 Los audios se generaron con TinySoundFont a partir de dos bancos de instrumentos acústicos publicados por FreePats bajo licencia CC0. Las repeticiones usan velocidades MIDI de 60, 80 y 100, con ganancia común para el conjunto.
 
 - La **guitarra clásica española** usa el banco de FreePats de Roberto, versión 2019-06-18. [Spanish Classical Guitar](https://freepats.zenvoid.org/Guitar/acoustic-guitar.html)
 - El **piano vertical Kawai** usa el banco de FreePats de Gonzalo y Roberto, versión 2022-02-21. [Upright Piano KW](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html#UprightKW)
 
-Para comenzar, en **Tomas** abre **Guitarra · La3 · toma 1** y carga `guitarra-la3-1.wav`. Usa **0,90 s** como centro inicial. Corresponde al tramo posterior al ataque con señal suficiente para ambas ventanas. Para comparar el timbre de La3, puedes usar la toma 2 de ambos instrumentos, que comparte la misma velocidad MIDI.
+Para comenzar, en **Tomas** abre **Guitarra · La3 · toma 1** y carga `guitarra-la3-1.wav`. Usa **0,90 s** como centro inicial. Corresponde al tramo posterior al ataque con señal suficiente para ambas ventanas. La comparación de timbre de La3 usa la toma 1 de ambos instrumentos, con la misma velocidad MIDI de 60.
 
 En la comprobación del conjunto, el segundo armónico de La3 en guitarra fue más fuerte que la fundamental en ese tramo. El estimador de Python detecta La4 en esas tomas, un caso que permite examinar la confusión de octava durante la evaluación.
 
@@ -51,12 +51,18 @@ Descarga las versiones SF2 de los dos bancos anteriores e indica sus rutas al ge
 .\.venv\Scripts\python.exe -m afinador.tomas_virtuales --guitarra '.\bancos\SpanishClassicalGuitar-20190618.sf2' --piano '.\bancos\UprightPianoKW-20220221.sf2' --salida '.\grabaciones_regeneradas'
 ```
 
-## Completar las 30 tomas
+## Protocolo del experimento
 
-1. En **Tomas** elige guitarra o piano, una de las cinco notas y la repetición. Graba con el micrófono o importa un WAV de al menos tres segundos. Puedes usar los timbres de una app de piano y guitarra. Guarda la toma en su casilla correspondiente. La app guarda tres segundos en PCM16 mono a 44,1 kHz. Si el archivo es más largo, ajusta el recorte alrededor del centro elegido.
+1. En **Tomas** elige guitarra o piano y una de las cinco notas. Graba con el micrófono o importa un WAV de al menos tres segundos. Puedes usar los timbres de una app de piano y guitarra. Guarda la toma en su casilla correspondiente. La app guarda tres segundos en PCM16 mono a 44,1 kHz. Si el archivo es más largo, ajusta el recorte alrededor del centro elegido.
 2. Escucha el WAV guardado y verifica el centro del tramo. Descarga un recorte de **8192** y otro de **32 768** muestras. Abre cada archivo en Audacity, selecciona todo el recorte y entra a **Analizar → Dibujar espectro** (*Analyze → Plot Spectrum*). Elige algoritmo *Spectrum*, ventana *Hann* y tamaño igual al número de muestras del recorte. Examina los picos y registra la frecuencia de la fundamental que identifiques, teniendo en cuenta sus armónicos. [Manual de Audacity](https://manual.audacityteam.org/man/plot_spectrum.html)
-3. Configura un afinador independiente del celular con La4 a 440 Hz. Toma tres lecturas estables mientras suena el mismo WAV y escribe los valores en **Afinador del celular**. Cada lectura puede ser una frecuencia, o una nota con octava y cents. La app calcula la mediana de las tres frecuencias. Acompaña las mediciones con el origen de los WAV que analizó el grupo.
+3. Configura un afinador independiente del celular con La4 a 440 Hz. Reproduce el mismo WAV tres veces y toma una lectura estable por reproducción. Escribe los valores en **Afinador del celular** como frecuencia, o como nota con octava y cents. La app calcula la mediana de las tres frecuencias. Registra el origen de los WAV y los datos del afinador utilizado.
 4. Guarda las lecturas. Si aplicas otro centro después, descarga los nuevos recortes y registra sus lecturas de Audacity. El registro de tomas indica cuánto falta para completar los WAV y las referencias.
+
+### Lecturas de Audacity registradas
+
+El análisis final usa las **20 lecturas de Audacity** de las tomas 1. Los recortes se procesaron en Audacity 3.7.7 con `snd-fft` de Nyquist, ventana Hann y el tamaño exacto de cada recorte. Se registró la frecuencia del pico local más fuerte dentro de medio semitono a cada lado de la nota prevista para identificar la fundamental. En el recorte de guitarra La3 con 8192 muestras, el resultado fue **220,715 Hz** tanto en la salida de Nyquist como en la exportación de **Trazar espectro**. [Herramientas de Audacity](https://manual.audacityteam.org/man/tools_menu.html)
+
+La evidencia local quedó en `datos/evidencia-audacity.zip` con el CSV de lecturas, los espectros del lote y el espectro del control. Las frecuencias medidas se guardaron en **Tomas → Audacity**.
 
 La base del proyecto se crea en `datos/experimento.sqlite3`. Para hacer una copia de respaldo o moverla a otro equipo, cierra el servidor antes de copiar la carpeta `datos/`. Puedes abrir otra base con el argumento `--base ruta.sqlite3`.
 
@@ -64,8 +70,8 @@ La base del proyecto se crea en `datos/experimento.sqlite3`. Para hacer una copi
 
 - **Error y aciertos.** Compara Python y Audacity con la mediana del celular. El resumen indica cuántas observaciones sustentan el error absoluto medio, la mediana de los errores absolutos y los aciertos. Una confusión de octava ocurre cuando coincide el nombre de la nota, por ejemplo La, y la octava es diferente.
 - **Comparación pareada.** Usa solo las tomas con ambos tamaños disponibles para la misma fuente y método. El cambio se calcula como el error de la ventana larga menos el de la corta, en cents.
-- **Timbre.** Elige una toma de La3 por fuente para escucharla y comparar los cuatro primeros armónicos. Con 32 768 muestras, la FFT busca un pico cerca de cada múltiplo de la frecuencia del celular. El margen de búsqueda es el mayor entre dos intervalos de la FFT y el 1,5 % de la frecuencia objetivo. La magnitud se divide por la de la fundamental de cada toma.
-- **Archivos.** El CSV de mediciones tiene cuatro filas por toma, 120 en total. Incluye los índices del tramo, el método, las tres lecturas en Hz, la estimación, los errores y el estado de los datos faltantes. El ZIP agrega resúmenes, armónicos, gráficas PNG, grabaciones y recortes de las tomas guardadas. En Excel usa **Datos → Desde texto/CSV**, con coma como delimitador. Los valores numéricos del CSV usan punto decimal.
+- **Timbre.** Escucha la toma 1 de La3 por fuente y compara los cuatro primeros armónicos. Con 32 768 muestras, la FFT busca un pico cerca de cada múltiplo de la frecuencia del celular. El margen de búsqueda es el mayor entre dos intervalos de la FFT y el 1,5 % de la frecuencia objetivo. La magnitud se divide por la de la fundamental de cada toma.
+- **Archivos.** El CSV de mediciones tiene cuatro filas por toma, **40 en total**. Incluye los índices del tramo, el método, las tres lecturas en Hz, la estimación, los errores y el estado de la comparación. El ZIP agrega resúmenes, armónicos, gráficas PNG, los 10 WAV y sus 20 recortes. En Excel usa **Datos → Desde texto/CSV**, con coma como delimitador. Los valores numéricos del CSV usan punto decimal.
 
 ## Cómo funciona el afinador
 
@@ -127,12 +133,19 @@ Para repetir la prueba integral con Chrome instalado, usa Playwright. La prueba 
 .\.venv\Scripts\python.exe -m tests.probar_navegador
 ```
 
-## Qué falta para completar el proyecto
+## Resultados del experimento
 
-La aplicación local, la guía, los cinco WAV de control y las 30 tomas de instrumentos virtuales ya están disponibles. El flujo de grabación se verificó en Chrome con un micrófono simulado.
+Por el tiempo de medición disponible, el diseño final empleó una grabación por nota e instrumento. Se completaron las **40 comparaciones**, con **20 estimaciones de Audacity** y **30 lecturas del celular** para obtener las 10 frecuencias de referencia. Las tres lecturas de cada toma provienen de reproducciones del mismo WAV.
 
-- [ ] Validar en una demostración que el afinador detecta, graba y reproduce una nota real con el micrófono del equipo.
-- [ ] Completar la evaluación del afinador con **30 tomas** de guitarra y piano. Seleccionar un tramo estable por toma y registrar **60 lecturas de Audacity** y **90 lecturas del celular** para obtener las referencias.
-- [ ] Interpretar cuánto cambia el error según la ventana, identificar los errores de octava y comparar los armónicos de La3 entre guitarra y piano.
-- [ ] Exportar las mediciones y las gráficas de la validación en el ZIP de resultados.
-- [ ] Subir el código, la guía y los audios de control al repositorio de la entrega cuando esté preparado.
+| Fuente | Método | MAE con 8192 (cents) | MAE con 32 768 (cents) | Confusiones de octava por ventana |
+| --- | --- | ---: | ---: | ---: |
+| Guitarra | Python | 241,73 | 241,39 | 1 de 5 |
+| Guitarra | Audacity | 6,38 | 7,09 | 0 de 5 |
+| Piano | Python | 1196,02 | 1198,03 | 4 de 5 |
+| Piano | Audacity | 5,61 | 4,32 | 0 de 5 |
+
+Cada columna de error resume cinco tomas por fuente y método. Al pasar a 32 768 muestras, el cambio del MAE fue de −0,35 cents en guitarra con Python, +0,71 en guitarra con Audacity, +2,01 en piano con Python y −1,29 en piano con Audacity. Los conteos de confusiones de octava se mantuvieron para ambos tamaños.
+
+En guitarra La3, la mediana del celular fue **222,20 Hz**. El segundo armónico alcanzó cerca del **150 % de la amplitud de la fundamental** y Python detectó La4 en ambas ventanas. En piano La3, el segundo armónico alcanzó cerca del **79 %** y el tercero cerca del **80 %**. La magnitud de esos componentes describe el timbre de las dos tomas.
+
+Los resultados describen las grabaciones seleccionadas. Para obtener la fundamental en Audacity, la inspección se guio por la nota prevista. La versión del afinador del celular quedó sin registrar en la planilla. El ZIP final reúne las mediciones, los resúmenes, los audios, los recortes y las gráficas del experimento.

@@ -1,9 +1,6 @@
 import { $, capitalize, downloadFile, getJSON, node, number, setMessage, signed, tableRow, windowLabel } from "./ui.js";
 
-const SOURCES = ["guitarra", "piano"];
-
 export function setupResults() {
-  const choices = {};
   let currentRequest;
 
   function showChart(container, hasData, path, alt, missing) {
@@ -37,10 +34,7 @@ export function setupResults() {
     showChart($("error-chart"), data.valid > 0, `/api/exportar/errores.png?${fresh}`, "Error absoluto medio por fuente, método y tamaño de ventana",
       "Agrega las lecturas del celular para calcular las comparaciones.");
 
-    const harmonicPaths = new URLSearchParams();
     $("harmonic-sources").replaceChildren(...data.harmonics.map((report) => {
-      $(`${report.source}-repetition`).value = report.repetition;
-      harmonicPaths.set(report.source, report.repetition);
       const item = node("div");
       const name = `${capitalize(report.source)} · toma ${report.repetition}`;
       item.append(node("h3", name));
@@ -55,9 +49,8 @@ export function setupResults() {
       }
       return item;
     }));
-    $("download-harmonics").href = `/api/exportar/armonicos.png?${harmonicPaths}`;
     showChart($("harmonic-chart"), data.harmonics.some((report) => report.points.length),
-      `/api/exportar/armonicos.png?${harmonicPaths}&${fresh}`, "Amplitud relativa a la fundamental de los primeros cuatro armónicos de La3",
+      `/api/exportar/armonicos.png?${fresh}`, "Amplitud relativa a la fundamental de los primeros cuatro armónicos de La3",
       "Registra una toma de La3 y su referencia para calcular los armónicos.");
   }
 
@@ -67,25 +60,19 @@ export function setupResults() {
     currentRequest = controller;
     setMessage("results-message");
     try {
-      const data = await getJSON(`/api/resultados?${new URLSearchParams(choices)}`, { signal: controller.signal });
+      const data = await getJSON("/api/resultados", { signal: controller.signal });
       if (currentRequest === controller) render(data);
     } catch (error) {
       if (error.name !== "AbortError") setMessage("results-message", error.message, "error");
     }
   }
 
-  SOURCES.forEach((source) => $(`${source}-repetition`).addEventListener("change", (event) => {
-    choices[source] = event.target.value;
-    void refresh();
-  }));
-
   $("download-zip").addEventListener("click", async () => {
     const button = $("download-zip");
     button.disabled = true;
     setMessage("results-message", "Preparando CSV, WAV y gráficas…");
     try {
-      const selections = new URLSearchParams(SOURCES.map((source) => [source, $(`${source}-repetition`).value]));
-      await downloadFile(`/api/exportar/experimento.zip?${selections}`, "experimento-afinador.zip");
+      await downloadFile("/api/exportar/experimento.zip", "experimento-afinador.zip");
       setMessage("results-message", "Exportación lista.", "ok");
     } catch (error) {
       setMessage("results-message", error.message, "error");

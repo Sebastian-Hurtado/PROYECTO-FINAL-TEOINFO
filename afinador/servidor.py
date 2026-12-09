@@ -10,7 +10,9 @@ from .dsp import (
     EXPERIMENT_RATE, LIVE_WINDOW, NOTE_NAMES, WINDOWS, Audio, InputError, describe_audio,
     check_center, measure, read_wav, segment, write_wav,
 )
-from .experimento import SOURCES, SLOTS, ConflictError, Store, measurement_rows, paired_summary, summarize, timbre
+from .experimento import (
+    EXPERIMENT_SLOTS, SOURCES, SLOTS, ConflictError, Store, measurement_rows, paired_summary, summarize, timbre,
+)
 from .exportacion import csv_bytes, draw_errors, draw_harmonics, experiment_zip, plot_png
 
 
@@ -103,7 +105,7 @@ async def home(request: web.Request):
 @routes.get("/api/configuracion")
 async def configuration(request: web.Request):
     return web.json_response({
-        "controls": CONTROLS, "note_names": NOTE_NAMES, "slots": [slot.describe() for slot in SLOTS.values()],
+        "controls": CONTROLS, "note_names": NOTE_NAMES, "slots": [slot.describe() for slot in EXPERIMENT_SLOTS.values()],
         "rate": EXPERIMENT_RATE, "windows": WINDOWS,
     })
 
@@ -146,9 +148,12 @@ async def analyze_segment(request: web.Request):
 @routes.get("/api/tomas")
 async def list_takes(request: web.Request):
     takes = await asyncio.to_thread(request.app[DB].all)
+    rows = measurement_rows(takes)
     return web.json_response({
-        "tomas": [takes[key].describe() if key in takes else slot.describe() for key, slot in SLOTS.items()],
-        "comparaciones": sum(row["estado_comparacion"] == "completa" for row in measurement_rows(takes)),
+        "tomas": [takes[key].describe() if key in takes else slot.describe() for key, slot in EXPERIMENT_SLOTS.items()],
+        "lecturas_audacity_previstas": len(EXPERIMENT_SLOTS) * len(WINDOWS),
+        "comparaciones": sum(row["estado_comparacion"] == "completa" for row in rows),
+        "comparaciones_previstas": len(rows),
     })
 
 

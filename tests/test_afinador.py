@@ -84,7 +84,7 @@ class ExperimentTests(unittest.TestCase):
 
     def test_estado_inicial_y_referencias_parciales(self):
         rows = measurement_rows(self.store.all())
-        self.assertEqual(len(rows), 120)
+        self.assertEqual(len(rows), 40)
         self.assertTrue(all(row["estado_comparacion"] == "falta_wav" for row in rows))
         self.store.save_audio(self.slot, control_wav("error_octava"), None, "control.wav", "archivo", 0)
         self.store.save_references(self.slot, {"8192": 220.0}, [{"hz": 220.0}, None, None], 1)
@@ -155,6 +155,26 @@ class HttpTests(unittest.IsolatedAsyncioTestCase):
             "version": 1, "audacity": {"8192": 440.0, "32768": 440.0}, "phone": [{"hz": 440}] * 3,
         })
         self.assertEqual(response.status, 200)
+        legacy = "/api/tomas/piano-la4-2"
+        response = await self.client.put(f"{legacy}/audio", data=wav)
+        self.assertEqual(response.status, 200)
+        response = await self.client.put(f"{legacy}/referencias", json={
+            "version": 1, "audacity": {"8192": 440.0, "32768": 440.0}, "phone": [{"hz": 440}] * 3,
+        })
+        self.assertEqual(response.status, 200)
+        response = await self.client.get(f"{legacy}/wav")
+        self.assertEqual(response.status, 200)
+        self.assertEqual(read_wav(await response.read()).rate, EXPERIMENT_RATE)
+
+        response = await self.client.get("/api/configuracion")
+        slots = (await response.json())["slots"]
+        self.assertEqual(len(slots), 10)
+        self.assertEqual({entry["repetition"] for entry in slots}, {1})
+        response = await self.client.get("/api/tomas")
+        registry = await response.json()
+        self.assertEqual([entry["id"] for entry in registry["tomas"]], [entry["id"] for entry in slots])
+        self.assertEqual(registry["lecturas_audacity_previstas"], 20)
+        self.assertEqual((registry["comparaciones"], registry["comparaciones_previstas"]), (4, 40))
         for size in WINDOWS:
             response = await self.client.get(f"{slot}/segmento/{size}?version=2")
             rate, values = wavfile.read(io.BytesIO(await response.read()))
@@ -165,9 +185,10 @@ class HttpTests(unittest.IsolatedAsyncioTestCase):
         response = await self.client.get("/api/exportar/experimento.zip")
         with ZipFile(io.BytesIO(await response.read())) as archive:
             rows = list(csv.DictReader(io.StringIO(archive.read("mediciones.csv").decode("utf-8-sig"))))
-            self.assertEqual(len(rows), 120)
+            self.assertEqual(len(rows), 40)
             self.assertEqual(sum(row["estado_comparacion"] == "completa" for row in rows), 4)
             self.assertIn("wav/piano-la4-1.wav", archive.namelist())
+            self.assertFalse(any("piano-la4-2" in entry for entry in archive.namelist()))
             self.assertTrue(archive.read("graficas/errores.png").startswith(b"\x89PNG"))
             self.assertTrue(archive.read("graficas/armonicos.png").startswith(b"\x89PNG"))
 
@@ -183,11 +204,11 @@ class HttpTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["pitch"]["note"], "La4")
         self.assertEqual((result["size"], result["bin_hz"]), (8192, rate / 8192))
 
-    async def test_seleccion_y_grafica_de_armonicos(self):
+    async def test_grafica_de_armonicos_de_las_tomas_del_experimento(self):
         rate = EXPERIMENT_RATE
         time = np.arange(3 * rate) / rate
         piano = write_wav(Audio(0.55 * np.sin(2 * np.pi * 220 * time) + 0.11 * np.sin(2 * np.pi * 440 * time), rate))
-        for name, data in [("guitarra-la3-1", control_wav("error_octava")), ("piano-la3-2", piano)]:
+        for name, data in [("guitarra-la3-1", control_wav("error_octava")), ("piano-la3-1", piano)]:
             route = f"/api/tomas/{name}"
             response = await self.client.put(f"{route}/audio", data=data)
             self.assertEqual(response.status, 200)
@@ -198,9 +219,11 @@ class HttpTests(unittest.IsolatedAsyncioTestCase):
 
         response = await self.client.get("/api/resultados")
         guitar, piano = (await response.json())["harmonics"]
-        self.assertEqual((guitar["repetition"], piano["repetition"]), (1, 2))
+        self.assertEqual((guitar["repetition"], piano["repetition"]), (1, 1))
         self.assertEqual([len(guitar["points"]), len(piano["points"])], [4, 4])
         self.assertLess(piano["points"][1]["relative_amplitude"], 0.3)
         self.assertGreater(guitar["points"][1]["relative_amplitude"], 2.5)
-        response = await self.client.get("/api/exportar/armonicos.png?guitarra=1&piano=2")
+        response = await self.client.get("/api/exportar/armonicos.png?guitarra=1&piano=1")
         self.assertTrue((await response.read()).startswith(b"\x89PNG"))
+        response = await self.client.get("/api/exportar/armonicos.png?piano=2")
+        self.assertEqual(response.status, 400)

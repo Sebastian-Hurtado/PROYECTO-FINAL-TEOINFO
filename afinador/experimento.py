@@ -15,6 +15,7 @@ from .dsp import (
 SOURCES = ("guitarra", "piano")
 METHODS = ("Python", "Audacity")
 TARGET_NOTES = (57, 60, 64, 69, 72)
+EXPERIMENT_REPETITION = 1
 
 
 @dataclass(frozen=True)
@@ -41,6 +42,7 @@ SLOTS = {
     slot.key: slot
     for slot in (Slot(source, midi, rep) for source in SOURCES for midi in TARGET_NOTES for rep in (1, 2, 3))
 }
+EXPERIMENT_SLOTS = {key: slot for key, slot in SLOTS.items() if slot.repetition == EXPERIMENT_REPETITION}
 
 
 class ConflictError(Exception):
@@ -214,7 +216,7 @@ class Store:
 
 def measurement_rows(takes: dict[str, Take]) -> list[dict]:
     rows = []
-    for slot in SLOTS.values():
+    for slot in EXPERIMENT_SLOTS.values():
         take = takes.get(slot.key)
         reference = pitch(take.phone_hz) if take and take.phone_hz else None
         phone = take.phone if take else [None, None, None]
@@ -296,11 +298,11 @@ def paired_summary(rows: list[dict]) -> list[dict]:
 def timbre(takes: dict[str, Take], choices: dict[str, int]) -> list[dict]:
     series = []
     for source in SOURCES:
-        available = [takes.get(Slot(source, 57, rep).key) for rep in (1, 2, 3)]
-        preferred = next((item for item in available if item and item.phone_hz), None)
-        preferred = preferred or next((item for item in available if item), None)
-        repetition = choices.get(source, preferred.slot.repetition if preferred else 1)
-        take = available[repetition - 1]
+        repetition = choices.get(source, EXPERIMENT_REPETITION)
+        key = Slot(source, 57, repetition).key
+        if key not in EXPERIMENT_SLOTS:
+            raise InputError(f"El experimento usa la toma {EXPERIMENT_REPETITION} de La3 por instrumento.")
+        take = takes.get(key)
         report = {"source": source, "repetition": repetition, "take_id": take.slot.key if take else None, "points": [], "status": ""}
         if not take:
             report["status"] = "Falta el WAV."
